@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MPG Mercato Optimizer</title>
+<style>
+:root{--paper:#f3f5ef;--ink:#1c2620;--green:#1f4d3a;--line:#d5dccf;--amber:#b86e00;--red:#b3261e;--mute:#66736a;--card:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}h1{font:700 28px Georgia,serif;margin:0;color:var(--green)}h2{font:700 19px Georgia,serif;margin:0 0 10px}
+.sub{color:var(--mute);margin:2px 0 16px}section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mute);font-weight:600}
+.n{text-align:right;white-space:nowrap}.wrap{overflow-x:auto}.ok{color:var(--green);font-weight:600}.warn{color:var(--amber);font-weight:600}.bad{color:var(--red);font-weight:600}.mute{color:var(--mute)}
+tr.sel{background:#e9efe4}tr[data-i]{cursor:pointer}tr[data-i]:focus-visible{outline:2px solid var(--amber)}
+</style></head><body><main>
+<h1>MPG Mercato Optimizer</h1><p class="sub">Saison 9 · Ligue · données du <span id="maj"></span></p>
+<section><h2>Les 10 managers</h2><div class="wrap" id="ligue"></div><p class="mute">Clique sur un manager pour voir son effectif. Contrôle : comparaison avec les totaux calculés à la main depuis les captures.</p></section>
+<section><h2 id="t"></h2><div class="wrap" id="det"></div></section>
+</main>
+<script src="ligue-data.js"></script>
+<script>
+const MIN={G:2,D:6,M:6,A:4},LAB={B:"blessé",P:"blessé (presse)",I:"incertain",A:"absent"},PO=["G","D","M","A"];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const M=LIGUE.mgr.map(m=>{const j=[];PO.forEach(p=>m[p].split("|").forEach(s=>{const f=s.split(";");j.push({p,nom:f[0],cote:+f[1],paye:+f[2],st:f[3]||""})}));
+ const sum=k=>j.reduce((a,x)=>a+x[k],0),dispo=p=>j.filter(x=>x.p===p&&!/[BPA]/.test(x.st)).length,nb=p=>j.filter(x=>x.p===p).length;
+ return{...m,j,n:j.length,cote:sum("cote"),paye:sum("paye"),dispo,nb,ind:j.filter(x=>/[BPA]/.test(x.st)).length}});
+maj.textContent=LIGUE.maj;let sel=0;
+function ligue(){let h="<table><tr><th>Manager</th><th class=n>Joueurs</th><th class=n>G/D/M/A</th><th class=n>Valeur cote</th><th class=n>Payé</th><th class=n>Écart</th><th class=n>Budget</th><th class=n>Indispos</th><th>Alertes</th><th>Contrôle</th></tr>";
+ [...M].sort((a,b)=>b.cote-a.cote).forEach(m=>{const i=M.indexOf(m),al=PO.filter(p=>m.dispo(p)<MIN[p]).map(p=>p+" "+m.dispo(p)+"/"+MIN[p]),c=m.ctl,okc=c[0]===m.n&&c[1]===m.cote&&c[2]===m.paye;
+ h+=`<tr data-i="${i}" tabindex=0 class="${i===sel?"sel":""}"><td>${esc(m.eq)} <span class=mute>${esc(m.m)}</span></td><td class=n>${m.n}</td><td class=n>${PO.map(p=>m.nb(p)).join("/")}</td><td class=n>${m.cote} M</td><td class=n>${m.paye} M</td><td class=n>${m.paye-m.cote>0?"+":""}${m.paye-m.cote} M</td><td class=n>${m.b} M</td><td class=n>${m.ind}</td><td class="${al.length?"warn":"ok"}">${al.length?"sous le minimum : "+al.join(", "):"—"}</td><td class="${okc?"ok":"bad"}">${okc?"✓":"à vérifier"}</td></tr>`});
+ document.getElementById("ligue").innerHTML=h+"</table>"}
+function det(){const m=M[sel];t.textContent=m.eq+" ("+m.m+") — budget "+m.b+" M";
+ let h="<table><tr><th>Poste</th><th>Joueur</th><th class=n>Cote</th><th class=n>Payé</th><th>Statut</th></tr>";
+ PO.forEach(p=>m.j.filter(x=>x.p===p).sort((a,b)=>b.cote-a.cote).forEach(x=>{h+=`<tr><td>${p}</td><td>${esc(x.nom)}</td><td class=n>${x.cote} M</td><td class=n>${x.paye} M</td><td class="${x.st?"bad":""}">${LAB[x.st]||""}</td></tr>`}));
+ document.getElementById("det").innerHTML=h+"</table>"}
+function all(){ligue();det()}
+document.addEventListener("click",e=>{const r=e.target.closest("tr[data-i]");if(r){sel=+r.dataset.i;all()}});
+document.addEventListener("keydown",e=>{const r=e.target.closest&&e.target.closest("tr[data-i]");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();sel=+r.dataset.i;all()}});
+all();
+</script></body></html>
