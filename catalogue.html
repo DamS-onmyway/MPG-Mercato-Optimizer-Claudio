@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catalogue des joueurs libres — MPG Mercato Optimizer</title>
+<style>
+:root{--paper:#f3f5ef;--ink:#1c2620;--green:#1f4d3a;--line:#d5dccf;--amber:#b86e00;--red:#b3261e;--mute:#66736a;--card:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}h1{font:700 26px Georgia,serif;margin:0;color:var(--green)}h2{font:700 18px Georgia,serif;margin:0 0 10px}
+.sub{color:var(--mute);margin:2px 0 14px}a{color:var(--green)}section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mute);font-weight:600;position:sticky;top:0;background:#fff}
+.n{text-align:right;white-space:nowrap}.wrap{overflow-x:auto;max-height:70vh}.ok{color:var(--green);font-weight:600}.warn{color:var(--amber);font-weight:600}.bad{color:var(--red);font-weight:600}.mute{color:var(--mute)}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:#fff}input:focus-visible,select:focus-visible{outline:2px solid var(--amber)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+</style></head><body><main>
+<h1>Catalogue des joueurs libres</h1>
+<p class="sub"><a href="index.html">← Ligue</a> · <span id="src"></span></p>
+<section><h2>Contrôles</h2><div id="ctl"></div></section>
+<section><h2>Vérification ligne par ligne</h2>
+<div class="row"><label>Poste<br><select id="fp"><option value="">Tous</option><option>G</option><option>DC</option><option>DL</option><option>MD</option><option>MO</option><option>A</option></select></label>
+<label>Lot<br><select id="fl"><option value="">Tous</option><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
+<label>Recherche<br><input id="fq" placeholder="Nom ou club"></label>
+<label><input type="checkbox" id="fv"> masquer les lignes déjà vérifiées</label><span id="nb" class="mute"></span></div>
+<div class="wrap" id="tab"></div>
+<p class="mute">Coche « OK » quand la ligne correspond bien à MPG. Les cases sont gardées dans ce navigateur. Pour corriger une erreur, donne-moi le joueur et la bonne valeur.</p></section>
+</main>
+<script src="catalogue-libres.js"></script>
+<script>
+const ST={B:"blessé",S:"suspendu"},esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const J=[];LIBRES.lots.forEach((l,i)=>l.split("|").forEach(s=>{const f=s.split(";");J.push({nom:f[0],club:f[1],p:f[2],cote:+f[3],note:f[4]==="-"?null:+f[4],buts:+f[5],titu:+f[6],st:f[7]||"",lot:i})}));
+let V={};try{V=JSON.parse(localStorage.getItem("mpg_verif")||"{}")}catch(e){}
+const key=j=>j.nom+"|"+j.club+"|"+j.p,save=()=>{try{localStorage.setItem("mpg_verif",JSON.stringify(V))}catch(e){}};
+src.textContent=LIBRES.source+" · captures du "+LIBRES.date;
+function controles(){const c={},d={},cl={};J.forEach(j=>{c[j.p]=(c[j.p]||0)+1;const k=key(j);d[k]=(d[k]||0)+1;cl[j.lot]=(cl[j.lot]||0)+1});
+ const dup=Object.keys(d).filter(k=>d[k]>1),sn=J.filter(j=>j.note==null).length,tr=J.filter(j=>j.nom.endsWith("…")),bl=J.filter(j=>j.st).length,ver=J.filter(j=>V[key(j)]).length;
+ ctl.innerHTML=`<table><tr><td>Joueurs lus</td><td class=n><b>${J.length}</b> (lots : ${[0,1,2,3].map(i=>cl[i]).join(" + ")})</td><td class="${J.length===239?"ok":"bad"}">${J.length===239?"✓ 239 attendus":"écart"}</td></tr>
+ <tr><td>Par poste</td><td class=n>${["G","DC","DL","MD","MO","A"].map(p=>p+" "+(c[p]||0)).join(" · ")}</td><td></td></tr>
+ <tr><td>Doublons (nom, club, poste)</td><td class=n>${dup.length}</td><td class="${dup.length?"bad":"ok"}">${dup.length?esc(dup.join(", ")):"✓"}</td></tr>
+ <tr><td>Sans note</td><td class=n>${sn}</td><td class=mute>normal pour les gardiens à 0 % de titularisation</td></tr>
+ <tr><td>Noms tronqués</td><td class=n>${tr.length}</td><td class="${tr.length?"warn":"ok"}">${tr.map(j=>esc(j.nom)).join(", ")||"✓"}</td></tr>
+ <tr><td>Blessés ou suspendus</td><td class=n>${bl}</td><td></td></tr>
+ <tr><td>Lignes vérifiées par toi</td><td class=n>${ver} / ${J.length}</td><td></td></tr></table>`}
+function table(){const q=fq.value.toLowerCase(),p=fp.value,l=fl.value,hv=fv.checked;
+ const L=J.filter(j=>(!p||j.p===p)&&(l===""||j.lot===+l)&&(!q||(j.nom+" "+j.club).toLowerCase().includes(q))&&!(hv&&V[key(j)]));
+ nb.textContent=L.length+" lignes";
+ let h="<table><tr><th>Joueur</th><th>Club</th><th>Poste</th><th class=n>Cote</th><th class=n>Note</th><th class=n>Buts</th><th class=n>%Titu</th><th>Statut</th><th>OK</th></tr>";
+ L.forEach(j=>{const k=esc(key(j));h+=`<tr><td>${esc(j.nom)}</td><td>${esc(j.club)}</td><td>${j.p}</td><td class=n>${j.cote}</td><td class=n>${j.note==null?"–":j.note.toFixed(1)}</td><td class=n>${j.buts}</td><td class=n>${j.titu} %</td><td class="${j.st?"bad":""}">${ST[j.st]||""}</td><td><input type=checkbox data-k="${k}" ${V[key(j)]?"checked":""} aria-label="vérifié"></td></tr>`});
+ tab.innerHTML=h+"</table>"}
+document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){if(e.target.checked)V[k]=1;else delete V[k];save();controles()}});
+fp.onchange=fl.onchange=fv.onchange=fq.oninput=table;controles();table();
+</script></body></html>
