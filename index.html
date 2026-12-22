@@ -11,11 +11,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;b
 tr.sel{background:#e9efe4}tr[data-i]{cursor:pointer}tr[data-i]:focus-visible{outline:2px solid var(--amber)}
 </style></head><body><main>
 <h1>MPG Mercato Optimizer</h1><p class="sub">Saison 9 · Ligue · données du <span id="maj"></span></p>
-<p><a href="catalogue.html">Catalogue des joueurs libres (à vérifier) →</a></p>
+<p><a href="catalogue.html">Catalogue des joueurs et valeurs par poste</a></p>
 <section><h2>Les 10 managers</h2><div class="wrap" id="ligue"></div><p class="mute">Clique sur un manager pour voir son effectif. Contrôle : comparaison avec les totaux calculés à la main depuis les captures.</p></section>
 <section><h2 id="t"></h2><div class="wrap" id="det"></div></section>
 </main>
 <script src="ligue-data.js"></script>
+<script src="catalogue-libres.js"></script>
+<script src="joueurs-possedes.js"></script>
+<script src="valeur.js"></script>
 <script>
 const MIN={G:2,D:6,M:6,A:4},LAB={B:"blessé",P:"blessé (presse)",I:"incertain",A:"absent"},PO=["G","D","M","A"];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -28,9 +31,9 @@ function ligue(){let h="<table><tr><th>Manager</th><th class=n>Joueurs</th><th c
  h+=`<tr data-i="${i}" tabindex=0 class="${i===sel?"sel":""}"><td>${esc(m.eq)} <span class=mute>${esc(m.m)}</span></td><td class=n>${m.n}</td><td class=n>${PO.map(p=>m.nb(p)).join("/")}</td><td class=n>${m.cote} M</td><td class=n>${m.paye} M</td><td class=n>${m.paye-m.cote>0?"+":""}${m.paye-m.cote} M</td><td class=n>${m.b} M</td><td class=n>${m.ind}</td><td class="${al.length?"warn":"ok"}">${al.length?"sous le minimum : "+al.join(", "):"—"}</td><td class="${okc?"ok":"bad"}">${okc?"✓":"à vérifier"}</td></tr>`});
  document.getElementById("ligue").innerHTML=h+"</table>"}
 function det(){const m=M[sel];t.textContent=m.eq+" ("+m.m+") — budget "+m.b+" M";
- let h="<table><tr><th>Poste</th><th>Joueur</th><th class=n>Cote</th><th class=n>Payé</th><th>Statut</th></tr>";
- PO.forEach(p=>m.j.filter(x=>x.p===p).sort((a,b)=>b.cote-a.cote).forEach(x=>{h+=`<tr><td>${p}</td><td>${esc(x.nom)}</td><td class=n>${x.cote} M</td><td class=n>${x.paye} M</td><td class="${x.st?"bad":""}">${LAB[x.st]||""}</td></tr>`}));
- document.getElementById("det").innerHTML=h+"</table>"}
+ let h="<table><tr><th>Poste</th><th>Joueur</th><th>Club</th><th class=n>Valeur</th><th class=n>Note</th><th class=n>Buts</th><th class=n>%Titu</th><th class=n>Cote</th><th class=n>Payé</th><th>Statut</th></tr>";
+ PO.forEach(p=>m.j.filter(x=>x.p===p).map(x=>({x,c:trouver(x.nom,p,x.cote)})).sort((a,b)=>(b.c?valeur(b.c):-1)-(a.c?valeur(a.c):-1)).forEach(({x,c})=>{h+=`<tr><td>${c?c.p:p}</td><td>${esc(x.nom)}</td><td>${c?esc(c.club):"–"}</td><td class=n><b>${c?valeur(c):"–"}</b></td><td class=n>${c&&c.note!=null?c.note.toFixed(1):"–"}</td><td class=n>${c?c.buts:"–"}</td><td class=n>${c?c.titu+" %":"–"}</td><td class=n>${c?c.cote:x.cote} M</td><td class=n>${x.paye} M</td><td class="${x.st?"bad":""}">${LAB[x.st]||""}</td></tr>`}));
+ document.getElementById("det").innerHTML=h+"</table><p class=mute>« – » : joueur absent du catalogue (cote sous 7 non saisie). Cote affichée : la plus récente connue.</p>"}
 function all(){ligue();det()}
 document.addEventListener("click",e=>{const r=e.target.closest("tr[data-i]");if(r){sel=+r.dataset.i;all()}});
 document.addEventListener("keydown",e=>{const r=e.target.closest&&e.target.closest("tr[data-i]");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();sel=+r.dataset.i;all()}});
