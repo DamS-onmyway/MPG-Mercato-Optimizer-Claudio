@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulateur de budget — MPG Mercato Optimizer</title>
+<style>
+:root{--paper:#f3f5ef;--ink:#1c2620;--green:#1f4d3a;--line:#d5dccf;--amber:#b86e00;--red:#b3261e;--mute:#66736a;--card:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}h1{font:700 26px Georgia,serif;margin:0;color:var(--green)}h2{font:700 18px Georgia,serif;margin:0 0 10px}
+.sub{color:var(--mute);margin:2px 0 14px}a{color:var(--green)}section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mute);font-weight:600;position:sticky;top:0;background:#fff}
+.n{text-align:right;white-space:nowrap}.wrap{overflow-x:auto;max-height:70vh}.ok{color:var(--green);font-weight:600}.warn{color:var(--amber);font-weight:600}.bad{color:var(--red);font-weight:600}.mute{color:var(--mute)}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:#fff}input:focus-visible,select:focus-visible{outline:2px solid var(--amber)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+</style></head><body><main>
+<h1>Simulateur de budget</h1>
+<p class="sub"><a href="index.html">Ligue</a> · <a href="catalogue.html">Valeurs par poste</a>. Vente à la cote actuelle ; les offres sont tes hypothèses.</p>
+<section>
+<div class="row"><label>Budget restant (M)<br><input id="bud" type="number" min="0"></label><label>Bonus (M)<br><input id="bon" type="number" min="0"></label></div>
+<p id="bilan" role="status"></p><p id="alerte" class="bad"></p>
+<h2>Mes cibles</h2>
+<div class="row"><label>Ajouter un joueur libre<br><input id="rech" list="libres" placeholder="Tape un nom"></label><datalist id="libres"></datalist></div>
+<div class="wrap" id="cib"></div>
+<h2>Mon effectif : coche les ventes</h2><div class="wrap" id="eff"></div>
+<h2>Prix payés aux mercatos de janvier 2025 et 2026</h2><div class="wrap" id="rep"></div>
+<p class="mute">54 achats visibles : les joueurs partis de Ligue 1 manquent. Peu de cas par poste, surtout pour les gardiens. Saisie gardée dans ce navigateur.</p>
+</section></main>
+<script src="catalogue-libres.js"></script><script src="joueurs-possedes.js"></script><script src="ligue-data.js"></script><script src="valeur.js"></script>
+<script>
+const REP={G:[2,18,18],DC:[9,7,25],DL:[7,12,21],MD:[9,10,31],MO:[8,8,18],A:[19,11,53]};
+const OBJ=[["Gardiens",["G"],2],["Défenseurs",["DC","DL"],7],["Milieux",["MD","MO"],6],["Attaquants",["A"],5]];
+const el=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const me=LIGUE.mgr.find(m=>/Gens Bon/.test(m.eq));
+const EFF=["G","D","M","A"].flatMap(p=>me[p].split("|").map(s=>{const f=s.split(";");return trouver(f[0],p,+f[1])||{nom:f[0],club:"",p:{D:"DC",M:"MD"}[p]||p,cote:+f[1],titu:0,note:null,buts:0}}));
+const LIB=TOUS.filter(j=>j.libre),nomL=j=>j.nom+" ("+j.club+", "+j.p+")";
+let E={bud:me.b,bon:0,ventes:{},cibles:{}};
+try{Object.assign(E,JSON.parse(localStorage.getItem("mpg_sim")||"{}"))}catch(x){}
+const save=()=>{try{localStorage.setItem("mpg_sim",JSON.stringify(E))}catch(x){}};
+function calc(){const vend=EFF.filter(j=>E.ventes[cle(j)]),achats=LIB.filter(j=>cle(j) in E.cibles);
+ const v=vend.reduce((a,j)=>a+j.cote,0),d=achats.reduce((a,j)=>a+(+E.cibles[cle(j)]||0),0),reste=(+E.bud||0)+(+E.bon||0)+v-d;
+ el("bilan").innerHTML=`Ventes <b>${v} M</b> · Achats <b>${d} M</b> · Reste <b class="${reste<0?"bad":"ok"}">${reste} M</b>`;
+ const fin=EFF.filter(j=>!E.ventes[cle(j)]).concat(achats),al=[];
+ OBJ.forEach(([nom,ps,n])=>{const k=fin.filter(j=>ps.includes(j.p)).length;if(k<n)al.push(nom+" : "+k+" sur "+n)});
+ if(!fin.some(j=>j.p==="G"&&j.titu>=50&&j.st!=="B"))al.push("aucun gardien titulaire disponible");
+ if(reste<0)al.push("budget dépassé");
+ if(achats.some(j=>+E.cibles[cle(j)]<j.cote))al.push("une offre est sous la cote");
+ el("alerte").textContent=al.join(" · ")}
+function dessine(){el("cib").innerHTML="<table><tr><th>Joueur</th><th>Poste</th><th class=n>Valeur</th><th class=n>Cote</th><th class=n>Médiane</th><th>Offre (M)</th><th></th></tr>"+LIB.filter(j=>cle(j) in E.cibles).map(j=>`<tr><td>${esc(j.nom)}</td><td>${j.p}</td><td class=n>${valeur(j)}</td><td class=n>${j.cote}</td><td class=n>${REP[j.p][1]}</td><td><input type=number min=0 style="width:5em" data-o="${esc(cle(j))}" value="${esc(E.cibles[cle(j)])}" aria-label="offre"></td><td><button data-x="${esc(cle(j))}">Retirer</button></td></tr>`).join("")+"</table>";
+ el("eff").innerHTML="<table><tr><th>Vendre</th><th>Joueur</th><th>Poste</th><th class=n>Valeur</th><th class=n>Cote</th><th class=n>%Titu</th></tr>"+EFF.slice().sort((a,b)=>Object.keys(REP).indexOf(a.p)-Object.keys(REP).indexOf(b.p)||valeur(b)-valeur(a)).map(j=>`<tr><td><input type=checkbox data-v="${esc(cle(j))}" ${E.ventes[cle(j)]?"checked":""} aria-label="vendre ${esc(j.nom)}"></td><td>${esc(j.nom)}${j.st==="B"?' <span class=bad>blessé</span>':""}</td><td>${j.p}</td><td class=n>${valeur(j)}</td><td class=n>${j.cote}</td><td class=n>${j.titu} %</td></tr>`).join("")+"</table>";calc()}
+el("libres").innerHTML=LIB.map(j=>`<option value="${esc(nomL(j))}">`).join("");
+el("rep").innerHTML="<table><tr><th>Poste</th><th class=n>Achats</th><th class=n>Prix médian</th><th class=n>Record</th></tr>"+Object.entries(REP).map(([p,r])=>`<tr><td>${p}</td>${r.map(x=>`<td class=n>${x}</td>`).join("")}</tr>`).join("")+"</table>";
+el("bud").value=E.bud;el("bon").value=E.bon;
+document.addEventListener("input",e=>{const t=e.target;if(t.id==="bud"||t.id==="bon")E[t.id]=t.value;else if(t.dataset.o)E.cibles[t.dataset.o]=t.value;else return;save();calc()});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.v){E.ventes[t.dataset.v]=t.checked;save();calc()}else if(t.id==="rech"){const j=LIB.find(x=>nomL(x)===t.value);if(j){E.cibles[cle(j)]=Math.max(j.cote,REP[j.p][1]);t.value="";save();dessine()}}});
+document.addEventListener("click",e=>{const k=e.target.dataset.x;if(k){delete E.cibles[k];save();dessine()}});
+dessine();
+</script></body></html>
