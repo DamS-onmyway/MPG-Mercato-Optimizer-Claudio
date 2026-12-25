@@ -17,8 +17,9 @@ input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-ra
 <div class="row"><label>Budget restant (M)<br><input id="bud" type="number" min="0"></label><label>Bonus (M)<br><input id="bon" type="number" min="0"></label></div>
 <p id="bilan" role="status"></p><p id="alerte" class="bad"></p>
 <h2>Mes cibles</h2>
-<div class="row"><label>Ajouter un joueur libre<br><input id="rech" list="libres" placeholder="Tape un nom"></label><datalist id="libres"></datalist></div>
-<div class="wrap" id="cib"></div>
+<div class="row"><label>Poste<br><select id="fp"><option value="">Tous</option><option>G</option><option>DC</option><option selected>DL</option><option>MD</option><option>MO</option><option>A</option></select></label><label>Ou par nom<br><input id="rech" list="libres" placeholder="Tape un nom"></label><datalist id="libres"></datalist></div>
+<div class="wrap" id="choix" style="max-height:20em;overflow:auto"></div>
+<h3>Cibles retenues</h3><div class="wrap" id="cib"></div>
 <h2>Mon effectif : coche les ventes</h2><div class="wrap" id="eff"></div>
 <h2>Prix payés aux mercatos de janvier 2025 et 2026</h2><div class="wrap" id="rep"></div>
 <p class="mute">54 achats visibles : les joueurs partis de Ligue 1 manquent. Peu de cas par poste, surtout pour les gardiens. Saisie gardée dans ce navigateur.</p>
@@ -43,13 +44,16 @@ function calc(){const vend=EFF.filter(j=>E.ventes[cle(j)]),achats=LIB.filter(j=>
  if(reste<0)al.push("budget dépassé");
  if(achats.some(j=>+E.cibles[cle(j)]<j.cote))al.push("une offre est sous la cote");
  el("alerte").textContent=al.join(" · ")}
-function dessine(){el("cib").innerHTML="<table><tr><th>Joueur</th><th>Poste</th><th class=n>Valeur</th><th class=n>Cote</th><th class=n>Médiane</th><th>Offre (M)</th><th></th></tr>"+LIB.filter(j=>cle(j) in E.cibles).map(j=>`<tr><td>${esc(j.nom)}</td><td>${j.p}</td><td class=n>${valeur(j)}</td><td class=n>${j.cote}</td><td class=n>${REP[j.p][1]}</td><td><input type=number min=0 style="width:5em" data-o="${esc(cle(j))}" value="${esc(E.cibles[cle(j)])}" aria-label="offre"></td><td><button data-x="${esc(cle(j))}">Retirer</button></td></tr>`).join("")+"</table>";
+function liste(){const p=el("fp").value,L=LIB.filter(j=>(!p||j.p===p)&&!(cle(j) in E.cibles)).sort((a,b)=>valeur(b)-valeur(a)||a.cote-b.cote);
+ el("libres").innerHTML=L.map(j=>`<option value="${esc(nomL(j))}">`).join("");
+ el("choix").innerHTML="<table><tr><th>Joueur libre</th><th>Club</th><th>Poste</th><th class=n>Valeur</th><th class=n>Cote</th><th class=n>%Titu</th><th></th></tr>"+L.map(j=>`<tr><td>${esc(j.nom)}${j.st?' <span class=bad>indisponible</span>':""}</td><td>${esc(j.club)}</td><td>${j.p}</td><td class=n>${valeur(j)}</td><td class=n>${j.cote}</td><td class=n>${j.titu} %</td><td><button data-a="${esc(cle(j))}">Ajouter</button></td></tr>`).join("")+"</table>"}
+const ajoute=j=>{E.cibles[cle(j)]=Math.max(j.cote,REP[j.p][1]);save();dessine()};
+function dessine(){liste();el("cib").innerHTML="<table><tr><th>Joueur</th><th>Poste</th><th class=n>Valeur</th><th class=n>Cote</th><th class=n>Médiane</th><th>Offre (M)</th><th></th></tr>"+LIB.filter(j=>cle(j) in E.cibles).map(j=>`<tr><td>${esc(j.nom)}</td><td>${j.p}</td><td class=n>${valeur(j)}</td><td class=n>${j.cote}</td><td class=n>${REP[j.p][1]}</td><td><input type=number min=0 style="width:5em" data-o="${esc(cle(j))}" value="${esc(E.cibles[cle(j)])}" aria-label="offre"></td><td><button data-x="${esc(cle(j))}">Retirer</button></td></tr>`).join("")+"</table>";
  el("eff").innerHTML="<table><tr><th>Vendre</th><th>Joueur</th><th>Poste</th><th class=n>Valeur</th><th class=n>Cote</th><th class=n>%Titu</th></tr>"+EFF.slice().sort((a,b)=>Object.keys(REP).indexOf(a.p)-Object.keys(REP).indexOf(b.p)||valeur(b)-valeur(a)).map(j=>`<tr><td><input type=checkbox data-v="${esc(cle(j))}" ${E.ventes[cle(j)]?"checked":""} aria-label="vendre ${esc(j.nom)}"></td><td>${esc(j.nom)}${/[BPA]/.test(j.st||"")?' <span class=bad>indisponible</span>':""}</td><td>${j.p}</td><td class=n>${valeur(j)}</td><td class=n>${j.cote}</td><td class=n>${j.titu} %</td></tr>`).join("")+"</table>";calc()}
-el("libres").innerHTML=LIB.map(j=>`<option value="${esc(nomL(j))}">`).join("");
 el("rep").innerHTML="<table><tr><th>Poste</th><th class=n>Achats</th><th class=n>Prix médian</th><th class=n>Record</th></tr>"+Object.entries(REP).map(([p,r])=>`<tr><td>${p}</td>${r.map(x=>`<td class=n>${x}</td>`).join("")}</tr>`).join("")+"</table>";
 el("bud").value=E.bud;el("bon").value=E.bon;
 document.addEventListener("input",e=>{const t=e.target;if(t.id==="bud"||t.id==="bon")E[t.id]=t.value;else if(t.dataset.o)E.cibles[t.dataset.o]=t.value;else return;save();calc()});
-document.addEventListener("change",e=>{const t=e.target;if(t.dataset.v){E.ventes[t.dataset.v]=t.checked;save();calc()}else if(t.id==="rech"){const j=LIB.find(x=>nomL(x)===t.value);if(j){E.cibles[cle(j)]=Math.max(j.cote,REP[j.p][1]);t.value="";save();dessine()}}});
-document.addEventListener("click",e=>{const k=e.target.dataset.x;if(k){delete E.cibles[k];save();dessine()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.v){E.ventes[t.dataset.v]=t.checked;save();calc()}else if(t.id==="rech"){const j=LIB.find(x=>nomL(x)===t.value);if(j){t.value="";ajoute(j)}}else if(t.id==="fp")liste();});
+document.addEventListener("click",e=>{const k=e.target.dataset.x,a=e.target.dataset.a;if(k){delete E.cibles[k];save();dessine()}else if(a)ajoute(LIB.find(j=>cle(j)===a))});
 dessine();
 </script></body></html>
