@@ -29,7 +29,7 @@ const REP={G:[2,18,18],DC:[9,7,25],DL:[7,12,21],MD:[9,10,31],MO:[8,8,18],A:[19,1
 const OBJ=[["Gardiens",["G"],2],["Défenseurs",["DC","DL"],7],["Milieux",["MD","MO"],6],["Attaquants",["A"],5]];
 const el=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const me=LIGUE.mgr.find(m=>/Gens Bon/.test(m.eq));
-const EFF=["G","D","M","A"].flatMap(p=>me[p].split("|").map(s=>{const f=s.split(";");return trouver(f[0],p,+f[1])||{nom:f[0],club:"",p:{D:"DC",M:"MD"}[p]||p,cote:+f[1],titu:0,note:null,buts:0}}));
+const EFF=["G","D","M","A"].flatMap(p=>me[p].split("|").map(s=>{const f=s.split(";");const j=trouver(f[0],p,+f[1])||{nom:f[0],club:"",p:{D:"DC",M:"MD"}[p]||p,cote:+f[1],titu:0,note:null,buts:0};return{...j,st:f[3]||j.st}}));
 const LIB=TOUS.filter(j=>j.libre),nomL=j=>j.nom+" ("+j.club+", "+j.p+")";
 let E={bud:me.b,bon:0,ventes:{},cibles:{}};
 try{Object.assign(E,JSON.parse(localStorage.getItem("mpg_sim")||"{}"))}catch(x){}
@@ -39,12 +39,12 @@ function calc(){const vend=EFF.filter(j=>E.ventes[cle(j)]),achats=LIB.filter(j=>
  el("bilan").innerHTML=`Ventes <b>${v} M</b> · Achats <b>${d} M</b> · Reste <b class="${reste<0?"bad":"ok"}">${reste} M</b>`;
  const fin=EFF.filter(j=>!E.ventes[cle(j)]).concat(achats),al=[];
  OBJ.forEach(([nom,ps,n])=>{const k=fin.filter(j=>ps.includes(j.p)).length;if(k<n)al.push(nom+" : "+k+" sur "+n)});
- if(!fin.some(j=>j.p==="G"&&j.titu>=50&&j.st!=="B"))al.push("aucun gardien titulaire disponible");
+ if(!fin.some(j=>j.p==="G"&&j.titu>=50&&!/[BPA]/.test(j.st||"")))al.push("aucun gardien titulaire disponible");
  if(reste<0)al.push("budget dépassé");
  if(achats.some(j=>+E.cibles[cle(j)]<j.cote))al.push("une offre est sous la cote");
  el("alerte").textContent=al.join(" · ")}
 function dessine(){el("cib").innerHTML="<table><tr><th>Joueur</th><th>Poste</th><th class=n>Valeur</th><th class=n>Cote</th><th class=n>Médiane</th><th>Offre (M)</th><th></th></tr>"+LIB.filter(j=>cle(j) in E.cibles).map(j=>`<tr><td>${esc(j.nom)}</td><td>${j.p}</td><td class=n>${valeur(j)}</td><td class=n>${j.cote}</td><td class=n>${REP[j.p][1]}</td><td><input type=number min=0 style="width:5em" data-o="${esc(cle(j))}" value="${esc(E.cibles[cle(j)])}" aria-label="offre"></td><td><button data-x="${esc(cle(j))}">Retirer</button></td></tr>`).join("")+"</table>";
- el("eff").innerHTML="<table><tr><th>Vendre</th><th>Joueur</th><th>Poste</th><th class=n>Valeur</th><th class=n>Cote</th><th class=n>%Titu</th></tr>"+EFF.slice().sort((a,b)=>Object.keys(REP).indexOf(a.p)-Object.keys(REP).indexOf(b.p)||valeur(b)-valeur(a)).map(j=>`<tr><td><input type=checkbox data-v="${esc(cle(j))}" ${E.ventes[cle(j)]?"checked":""} aria-label="vendre ${esc(j.nom)}"></td><td>${esc(j.nom)}${j.st==="B"?' <span class=bad>blessé</span>':""}</td><td>${j.p}</td><td class=n>${valeur(j)}</td><td class=n>${j.cote}</td><td class=n>${j.titu} %</td></tr>`).join("")+"</table>";calc()}
+ el("eff").innerHTML="<table><tr><th>Vendre</th><th>Joueur</th><th>Poste</th><th class=n>Valeur</th><th class=n>Cote</th><th class=n>%Titu</th></tr>"+EFF.slice().sort((a,b)=>Object.keys(REP).indexOf(a.p)-Object.keys(REP).indexOf(b.p)||valeur(b)-valeur(a)).map(j=>`<tr><td><input type=checkbox data-v="${esc(cle(j))}" ${E.ventes[cle(j)]?"checked":""} aria-label="vendre ${esc(j.nom)}"></td><td>${esc(j.nom)}${/[BPA]/.test(j.st||"")?' <span class=bad>indisponible</span>':""}</td><td>${j.p}</td><td class=n>${valeur(j)}</td><td class=n>${j.cote}</td><td class=n>${j.titu} %</td></tr>`).join("")+"</table>";calc()}
 el("libres").innerHTML=LIB.map(j=>`<option value="${esc(nomL(j))}">`).join("");
 el("rep").innerHTML="<table><tr><th>Poste</th><th class=n>Achats</th><th class=n>Prix médian</th><th class=n>Record</th></tr>"+Object.entries(REP).map(([p,r])=>`<tr><td>${p}</td>${r.map(x=>`<td class=n>${x}</td>`).join("")}</tr>`).join("")+"</table>";
 el("bud").value=E.bud;el("bon").value=E.bon;
